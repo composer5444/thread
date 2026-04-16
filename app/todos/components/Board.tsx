@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import {
@@ -28,8 +28,23 @@ export function Board() {
   const params = useSearchParams();
   const sourceParam = (params.get("source") as SourceTool | null) ?? null;
   const [editor, setEditor] = useState<{ mode: "create" | "edit"; todo?: Todo } | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { data, error, mutate, isLoading } = useSWR<Todo[]>("/api/todos", fetcher);
+
+  // Surface a transient toast; auto-clears after 3s.
+  function showToast(msg: string) {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast(msg);
+    toastTimerRef.current = setTimeout(() => setToast(null), 3000);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -64,23 +79,30 @@ export function Board() {
     const next = new URLSearchParams(params.toString());
     if (v) next.set("source", v);
     else next.delete("source");
-    router.push(`/todos?${next.toString()}`);
+    // Spec §4: filter chip changes shouldn't pollute history — use replace.
+    router.replace(`/todos?${next.toString()}`);
   }
 
   async function handleCheck(todo: Todo) {
     const newStatus: TodoStatus = todo.status === "done" ? "todo" : "done";
     const optimistic = (data ?? []).map((t) => (t.id === todo.id ? { ...t, status: newStatus } : t));
-    await mutate(
-      async () => {
-        await fetch(`/api/todos/${todo.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: newStatus }),
-        });
-        return undefined;
-      },
-      { optimisticData: optimistic, revalidate: true },
-    );
+    try {
+      await mutate(
+        async () => {
+          const res = await fetch(`/api/todos/${todo.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: newStatus }),
+          });
+          // Spec §5: on 4xx/5xx, throw so SWR rolls back the optimistic update.
+          if (!res.ok) throw new Error(`PATCH failed: ${res.status}`);
+          return undefined;
+        },
+        { optimisticData: optimistic, revalidate: false, rollbackOnError: true },
+      );
+    } catch {
+      showToast("잠시 후 다시 시도해 주세요.");
+    }
   }
 
   async function handleDragEnd(e: DragEndEvent) {
@@ -126,17 +148,23 @@ export function Board() {
     const optimistic = data.map((t) =>
       t.id === activeId ? { ...t, status: targetStatus, sort_order: newOrder } : t,
     );
-    await mutate(
-      async () => {
-        await fetch("/api/todos/reorder", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: activeId, status: targetStatus, sort_order: newOrder }),
-        });
-        return undefined;
-      },
-      { optimisticData: optimistic, revalidate: true },
-    );
+    try {
+      await mutate(
+        async () => {
+          const res = await fetch("/api/todos/reorder", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: activeId, status: targetStatus, sort_order: newOrder }),
+          });
+          // Spec §5: drag fail (4xx/5xx) → throw so SWR snaps the card back.
+          if (!res.ok) throw new Error(`reorder failed: ${res.status}`);
+          return undefined;
+        },
+        { optimisticData: optimistic, revalidate: false, rollbackOnError: true },
+      );
+    } catch {
+      showToast("잠시 후 다시 시도해 주세요.");
+    }
   }
 
   return (
@@ -160,15 +188,20 @@ export function Board() {
         </div>
       )}
       {isLoading && (
-        <div className="flex gap-3">
+        <div className="flex gap-3 overflow-x-auto">
           {STATUSES.map((s) => (
             <div key={s} className="min-h-64 flex-1 min-w-64 animate-pulse rounded bg-gray-100" />
           ))}
         </div>
       )}
-      {data && (
+      {data && filtered.length === 0 && (
+        <div className="rounded border border-dashed border-gray-300 p-6 text-center text-sm text-gray-600">
+          할일 없음. + 새 할일로 시작하세요.
+        </div>
+      )}
+      {data && filtered.length > 0 && (
         <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-          <div className="flex gap-3">
+          <div className="flex gap-3 overflow-x-auto">
             {STATUSES.map((s) => (
               <Column
                 key={s}
@@ -188,6 +221,15 @@ export function Board() {
           onClose={() => setEditor(null)}
           onSaved={() => mutate()}
         />
+      )}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-4 right-4 z-50 rounded bg-gray-900 px-4 py-2 text-sm text-white shadow-lg"
+        >
+          {toast}
+        </div>
       )}
     </div>
   );
