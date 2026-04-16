@@ -16,7 +16,6 @@ const titleSchema = z
   .refine((s) => s.trim().length > 0, { message: "title cannot be whitespace-only" });
 
 const urlSchema = z
-  .string()
   .url()
   .refine((u) => /^https?:\/\//i.test(u), { message: "url must be http or https" });
 
@@ -43,10 +42,11 @@ export const TodoPatchSchema = z.object({
 export type TodoPatch = z.infer<typeof TodoPatchSchema>;
 
 export const ReorderSchema = z.object({
-  id: z.string().uuid(),
+  id: z.uuid(),
   status: TodoStatus,
   sort_order: z.number().int().nonnegative(),
 });
+export type Reorder = z.infer<typeof ReorderSchema>;
 
 export interface Todo {
   id: string;
