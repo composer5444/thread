@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
+import { http, HttpResponse } from "msw";
 import { POST as login } from "@/app/api/auth/login/route";
+import { server } from "../msw/server";
 
 function jsonReq(body: unknown): Request {
   return new Request("http://x/api/auth/login", {
@@ -33,6 +35,22 @@ describe("POST /api/auth/login", () => {
     });
     const res = await login(bad);
     expect(res.status).toBe(400);
+  });
+  it("does not leak upstream body when bkend returns 5xx", async () => {
+    server.use(
+      http.post("https://api.bkend.test/v1/auth/email/signup", () =>
+        HttpResponse.json(
+          { error: "boom", detail: "SENSITIVE_TABLE_NAME_X42 column=user_email" },
+          { status: 503 },
+        ),
+      ),
+    );
+    const res = await login(jsonReq({ email: "u@example.com" }));
+    expect(res.status).toBe(502);
+    const body = await res.json();
+    expect(body.error.code).toBe("UPSTREAM_ERROR");
+    expect(body.error.message).not.toContain("SENSITIVE_TABLE_NAME_X42");
+    expect(body.error.message).not.toContain("user_email");
   });
 });
 

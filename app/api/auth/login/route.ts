@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { bkend } from "@/lib/bkend";
+import { mapUpstreamError } from "@/app/api/_lib/upstream-error";
 
 const Body = z.object({ email: z.email() });
 
@@ -17,9 +18,6 @@ export async function POST(req: Request): Promise<Response> {
     await bkend.requestMagicLink(parsed.data.email);
     return new NextResponse(null, { status: 204 });
   } catch (e) {
-    return NextResponse.json(
-      { error: { code: "UPSTREAM_ERROR", message: (e as Error).message } },
-      { status: 502 },
-    );
+    return mapUpstreamError(e, "POST /api/auth/login");
   }
 }
