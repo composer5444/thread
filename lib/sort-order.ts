@@ -1,4 +1,10 @@
 export const SORT_STEP = 1024;
+// Spec §3 says "gap < 1, rebalance", but with integer sort_order values,
+// `Math.floor((lower + upper) / 2)` for a gap of exactly 1 collapses to
+// `lower` — a collision. Threshold 2 preserves spec intent (rebalance to
+// avoid collisions) while matching our integer representation of
+// sort_order. Do not tighten to 1 without also switching to a
+// collision-free midpoint (e.g., bigints or floats).
 export const REBALANCE_GAP_THRESHOLD = 2;
 
 export function nextSortOrder(existing: number[]): number {

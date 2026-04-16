@@ -48,6 +48,21 @@ export const ReorderSchema = z.object({
   id: z.uuid(),
   status: TodoStatus,
   sort_order: z.number().int().nonnegative(),
+  // Spec §3: "If gap < 1, rebalance the entire column to 1024, 2048, …
+  // in a single transaction." When the client detects a sort_order
+  // collision (via `sortOrderBetween → { rebalance: true }`), it sends
+  // the full ordered set of `{id, sort_order}` for the affected column.
+  // The server persists each entry sequentially (bkend has no batch
+  // PATCH); on partial failure the column is eventually reconciled on
+  // next list revalidation — acceptable given "Rare." per spec §3.
+  rebalance: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        sort_order: z.number().int().nonnegative(),
+      }),
+    )
+    .optional(),
 });
 export type Reorder = z.infer<typeof ReorderSchema>;
 

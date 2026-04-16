@@ -18,7 +18,7 @@ import { TodoEditor } from "./TodoEditor";
 import { OfflineBanner } from "./OfflineBanner";
 import { fetcher } from "@/lib/swr-fetcher";
 import { authChannel } from "@/lib/auth-channel";
-import { sortOrderBetween } from "@/lib/sort-order";
+import { sortOrderBetween, rebalanceColumn } from "@/lib/sort-order";
 import type { Todo, TodoStatus, SourceTool } from "@/lib/types/todo";
 
 const STATUSES: TodoStatus[] = ["todo", "doing", "done"];
@@ -71,7 +71,14 @@ export function Board() {
   const grouped = useMemo(() => {
     const m: Record<TodoStatus, Todo[]> = { todo: [], doing: [], done: [] };
     for (const t of filtered) m[t.status].push(t);
-    for (const s of STATUSES) m[s].sort((a, b) => a.sort_order - b.sort_order);
+    // M6 — spec §6: stable secondary sort (sort_order, created_at) so two
+    // cards with the same sort_order have a deterministic order during
+    // transient states (e.g., mid-rebalance).
+    for (const s of STATUSES)
+      m[s].sort(
+        (a, b) =>
+          a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at),
+      );
     return m;
   }, [filtered]);
 
@@ -127,34 +134,77 @@ export function Board() {
       targetStatus = overTodo?.status ?? active.status;
     }
 
-    // Build sorted target column, excluding the active card.
+    // Build sorted target column, excluding the active card. Match the
+    // `grouped` comparator (M6): (sort_order, created_at) for stability.
     const targetCol = data
       .filter((t) => t.status === targetStatus && t.id !== activeId)
-      .sort((a, b) => a.sort_order - b.sort_order);
+      .sort(
+        (a, b) =>
+          a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at),
+      );
 
-    // Compute new sort_order.
+    // Compute new sort_order and the insert index of the active card.
     let lower: number | undefined;
     let upper: number | undefined;
+    let insertIdx: number;
     if (overTodo && overTodo.status === targetStatus) {
-      const idx = targetCol.findIndex((t) => t.id === overTodo!.id);
-      lower = targetCol[idx - 1]?.sort_order;
-      upper = targetCol[idx]?.sort_order;
+      insertIdx = targetCol.findIndex((t) => t.id === overTodo!.id);
+      lower = targetCol[insertIdx - 1]?.sort_order;
+      upper = targetCol[insertIdx]?.sort_order;
     } else {
       // Dropped on empty area of a column — append to bottom.
+      insertIdx = targetCol.length;
       lower = targetCol[targetCol.length - 1]?.sort_order;
     }
-    const { value: newOrder } = sortOrderBetween(lower, upper);
+    const { value: newOrder, rebalance } = sortOrderBetween(lower, upper);
 
-    const optimistic = data.map((t) =>
-      t.id === activeId ? { ...t, status: targetStatus, sort_order: newOrder } : t,
-    );
+    // M5 — spec §3: "If gap < 1, rebalance the entire column to
+    // 1024, 2048, … in a single transaction." When sortOrderBetween
+    // flags `rebalance: true` the midpoint collides with a neighbor;
+    // we renumber the whole column and send the full set to the server.
+    let payloadOrder = newOrder;
+    let rebalancePayload: { id: string; sort_order: number }[] | undefined;
+    let rebalancedById: Map<string, number> | undefined;
+    if (rebalance) {
+      // Insert the active card at `insertIdx` within the target column
+      // to compute the column's final order AFTER the drag.
+      const finalIds = [
+        ...targetCol.slice(0, insertIdx).map((t) => t.id),
+        activeId,
+        ...targetCol.slice(insertIdx).map((t) => t.id),
+      ];
+      rebalancePayload = rebalanceColumn(finalIds);
+      rebalancedById = new Map(rebalancePayload.map((e) => [e.id, e.sort_order]));
+      const activeEntry = rebalancedById.get(activeId);
+      // activeEntry is guaranteed present (we just built the map from
+      // finalIds which includes activeId). Guard for type-narrowing.
+      if (activeEntry === undefined) return;
+      payloadOrder = activeEntry;
+    }
+
+    // Optimistic: apply rebalanced sort_orders to the entire target
+    // column so the UI doesn't jitter while the POST is in flight.
+    const optimistic = data.map((t) => {
+      if (t.id === activeId) {
+        return { ...t, status: targetStatus, sort_order: payloadOrder };
+      }
+      if (rebalancedById && rebalancedById.has(t.id)) {
+        return { ...t, sort_order: rebalancedById.get(t.id)! };
+      }
+      return t;
+    });
     try {
       await mutate(
         async () => {
           const res = await fetch("/api/todos/reorder", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id: activeId, status: targetStatus, sort_order: newOrder }),
+            body: JSON.stringify({
+              id: activeId,
+              status: targetStatus,
+              sort_order: payloadOrder,
+              ...(rebalancePayload ? { rebalance: rebalancePayload } : {}),
+            }),
           });
           // Spec §5: drag fail (4xx/5xx) → throw so SWR snaps the card back.
           if (!res.ok) throw new Error(`reorder failed: ${res.status}`);
