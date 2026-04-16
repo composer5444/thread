@@ -113,3 +113,22 @@ describe("TodoEditor (edit mode)", () => {
     expect(init.method).toBe("DELETE");
   });
 });
+
+describe("TodoEditor a11y", () => {
+  it("closes on Escape key (when not dirty)", () => {
+    const onClose = vi.fn();
+    render(<TodoEditor mode="create" onClose={onClose} onSaved={() => {}} />);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("closes when backdrop clicked (not dirty)", () => {
+    const onClose = vi.fn();
+    const { container } = render(<TodoEditor mode="create" onClose={onClose} onSaved={() => {}} />);
+    // The backdrop is the first fixed.inset-0 element
+    const backdrop = container.querySelector('[aria-hidden="true"]') as HTMLElement;
+    expect(backdrop).not.toBeNull();
+    fireEvent.click(backdrop);
+    expect(onClose).toHaveBeenCalled();
+  });
+});

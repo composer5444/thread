@@ -1,6 +1,11 @@
 import { cookies } from "next/headers";
 import type { Todo } from "@/lib/types/todo";
 
+// SESSION_COOKIE is the single source of truth for the auth cookie name.
+// Route handlers import this constant and write/delete the cookie directly
+// on the NextResponse (App Router idiom — see
+// next/docs/01-app/03-api-reference/03-file-conventions/proxy.md).
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -28,7 +33,7 @@ interface MagicCallbackResponse {
 // Constants
 // ---------------------------------------------------------------------------
 
-const SESSION_COOKIE = "bkend_session";
+export const SESSION_COOKIE = "bkend_session";
 const REQUEST_TIMEOUT_MS = 5000;
 
 // ---------------------------------------------------------------------------
@@ -49,27 +54,6 @@ function getEnv(): { baseUrl: string; apiKey: string } {
 // ---------------------------------------------------------------------------
 // Cookie helpers
 // ---------------------------------------------------------------------------
-
-export async function setAuthCookie(
-  token: string,
-  maxAgeSeconds: number,
-): Promise<void> {
-  const c = await cookies();
-  c.set({
-    name: SESSION_COOKIE,
-    value: token,
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: maxAgeSeconds,
-  });
-}
-
-export async function clearAuthCookie(): Promise<void> {
-  const c = await cookies();
-  c.delete(SESSION_COOKIE);
-}
 
 async function getAccessToken(): Promise<string | null> {
   const c = await cookies();
