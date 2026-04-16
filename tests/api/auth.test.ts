@@ -35,3 +35,54 @@ describe("POST /api/auth/login", () => {
     expect(res.status).toBe(400);
   });
 });
+
+import { GET as callback } from "@/app/api/auth/callback/route";
+import { POST as logout } from "@/app/api/auth/logout/route";
+import { GET as me } from "@/app/api/auth/me/route";
+import { withFakeCookie } from "../helpers/cookie";
+
+describe("GET /api/auth/callback", () => {
+  it("redirects to /todos on valid token", async () => {
+    const res = await callback(new Request("http://x/api/auth/callback?token=GOOD"));
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toContain("/todos");
+    // cookie is set as Set-Cookie header on the response
+    expect(res.headers.get("set-cookie")).toMatch(/bkend_session=/);
+  });
+  it("redirects to /todos/login?error=expired on BAD token", async () => {
+    const res = await callback(new Request("http://x/api/auth/callback?token=BAD"));
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toContain("/todos/login");
+    expect(res.headers.get("location")).toContain("error=expired");
+  });
+  it("redirects to /todos/login?error=missing when no token param", async () => {
+    const res = await callback(new Request("http://x/api/auth/callback"));
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toContain("error=missing");
+  });
+});
+
+describe("GET /api/auth/me", () => {
+  it("401 without cookie", async () => {
+    const res = await me(new Request("http://x/api/auth/me"));
+    expect(res.status).toBe(401);
+    const body = await res.json();
+    expect(body.error.code).toBe("UNAUTHENTICATED");
+  });
+  it("200 with valid cookie", async () => {
+    await withFakeCookie("TEST_SESSION", async () => {
+      const res = await me(new Request("http://x/api/auth/me"));
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.data.email).toBe("u@example.com");
+      expect(body.data.user_id).toBe("u1");
+    });
+  });
+});
+
+describe("POST /api/auth/logout", () => {
+  it("204 and clears cookie", async () => {
+    const res = await logout(new Request("http://x/api/auth/logout", { method: "POST" }));
+    expect(res.status).toBe(204);
+  });
+});
