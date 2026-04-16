@@ -27,6 +27,9 @@ describe("PATCH /api/todos/[id]", () => {
       params: Promise.resolve({ id: "id-1" }),
     });
     expect(res.status).toBe(401);
+    const body = await res.json();
+    expect(body.error.code).toBe("UNAUTHENTICATED");
+    expect(body.error.message).toBe("authentication required");
   });
 
   it("404 for unknown id", async () => {
@@ -118,6 +121,9 @@ describe("DELETE /api/todos/[id]", () => {
       params: Promise.resolve({ id: "id-1" }),
     });
     expect(res.status).toBe(401);
+    const body = await res.json();
+    expect(body.error.code).toBe("UNAUTHENTICATED");
+    expect(body.error.message).toBe("authentication required");
   });
 
   it("204 on successful delete", async () => {

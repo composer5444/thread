@@ -37,6 +37,31 @@ export const SESSION_COOKIE = "bkend_session";
 const REQUEST_TIMEOUT_MS = 5000;
 
 // ---------------------------------------------------------------------------
+// Errors
+// ---------------------------------------------------------------------------
+
+/**
+ * Thrown by bkend.* data calls when the upstream responds with a non-ok
+ * status, or when the request aborts due to the 5s timeout. The `status`
+ * field lets route handlers distinguish 4xx (unexpected from our own
+ * trusted backend → internal error) from 5xx/timeout (upstream outage →
+ * 502 UPSTREAM_ERROR per spec §4).
+ *
+ * Non-`BkendError` throws from this module (e.g. `getEnv` failure, malformed
+ * JSON body) are legitimate 500s and should be mapped to INTERNAL_ERROR by
+ * callers.
+ */
+export class BkendError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number | "timeout" | "unknown",
+  ) {
+    super(message);
+    this.name = "BkendError";
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Env (lazy — checked inside bkendFetch so Next.js build doesn't fail at import)
 // ---------------------------------------------------------------------------
 
@@ -108,6 +133,17 @@ async function bkendFetch(
       cache: "no-store",
     });
     return res;
+  } catch (e) {
+    // Timeout: our AbortController fired. Check signal.aborted rather than
+    // `e.name === "AbortError"` because the latter varies across runtimes
+    // (node undici surfaces a DOMException named "AbortError"; older shims
+    // throw a TypeError). signal.aborted is the canonical signal.
+    if (controller.signal.aborted) {
+      throw new BkendError("request timeout", "timeout");
+    }
+    // Network errors (DNS, refused connection, TLS) — surface as BkendError
+    // with status "unknown" so route handlers can still map them to 502.
+    throw new BkendError((e as Error).message || "network error", "unknown");
   } finally {
     clearTimeout(timer);
   }
@@ -139,7 +175,7 @@ function unwrapArray(body: unknown): unknown[] {
   return [];
 }
 
-async function errorFor(res: Response, fallback: string): Promise<Error> {
+async function errorFor(res: Response, fallback: string): Promise<BkendError> {
   let detail = "";
   try {
     const body = await res.text();
@@ -147,7 +183,7 @@ async function errorFor(res: Response, fallback: string): Promise<Error> {
   } catch {
     // ignore
   }
-  return new Error(`${fallback} (${res.status})${detail}`);
+  return new BkendError(`${fallback} (${res.status})${detail}`, res.status);
 }
 
 // ---------------------------------------------------------------------------

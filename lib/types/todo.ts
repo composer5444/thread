@@ -8,6 +8,9 @@ export type Priority = z.infer<typeof Priority>;
 
 export const SourceTool = z.enum(["manual", "hospital-blog", "shortform", "threads"]);
 export type SourceTool = z.infer<typeof SourceTool>;
+// Alias: explicit *-Schema name for callers that want to distinguish the zod
+// schema from the inferred type. Same runtime value as `SourceTool`.
+export const SourceToolSchema = SourceTool;
 
 const titleSchema = z
   .string()

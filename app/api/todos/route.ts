@@ -1,27 +1,69 @@
 import { NextResponse } from "next/server";
-import { bkend } from "@/lib/bkend";
-import { TodoCreateSchema, type Todo } from "@/lib/types/todo";
+import { bkend, BkendError } from "@/lib/bkend";
+import { TodoCreateSchema, SourceToolSchema, type Todo } from "@/lib/types/todo";
 import { nextSortOrder } from "@/lib/sort-order";
+
+// Map a BkendError to a NextResponse per spec §4:
+//   - 5xx / timeout upstream  → 502 UPSTREAM_ERROR
+//   - 4xx upstream (unexpected from our own trusted backend) → 500
+//     UPSTREAM_ERROR (preserves provenance info; does NOT leak upstream
+//     status to avoid confusing clients with foreign HTTP semantics)
+function mapBkendError(e: BkendError): NextResponse {
+  const is5xxOrTimeout =
+    e.status === "timeout" ||
+    e.status === "unknown" ||
+    (typeof e.status === "number" && e.status >= 500);
+  return NextResponse.json(
+    { error: { code: "UPSTREAM_ERROR", message: e.message } },
+    { status: is5xxOrTimeout ? 502 : 500 },
+  );
+}
 
 export async function GET(req: Request): Promise<Response> {
   const user = await bkend.me();
-  if (!user) return NextResponse.json({ error: { code: "UNAUTHENTICATED" } }, { status: 401 });
+  if (!user)
+    return NextResponse.json(
+      { error: { code: "UNAUTHENTICATED", message: "authentication required" } },
+      { status: 401 },
+    );
   const url = new URL(req.url);
-  const source = url.searchParams.get("source") ?? undefined;
+  const rawSource = url.searchParams.get("source");
+  let sourceFilter: string | undefined;
+  if (rawSource !== null && rawSource !== "") {
+    const parsed = SourceToolSchema.safeParse(rawSource);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "VALIDATION_ERROR",
+            message: parsed.error.issues[0]?.message ?? "invalid source",
+            field: "source",
+          },
+        },
+        { status: 400 },
+      );
+    }
+    sourceFilter = parsed.data;
+  }
   try {
-    const rows = await bkend.listTodos(source ? { source_tool: source } : undefined);
+    const rows = await bkend.listTodos(sourceFilter ? { source_tool: sourceFilter } : undefined);
     return NextResponse.json({ data: rows });
   } catch (e) {
+    if (e instanceof BkendError) return mapBkendError(e);
     return NextResponse.json(
-      { error: { code: "UPSTREAM_ERROR", message: (e as Error).message } },
-      { status: 502 },
+      { error: { code: "INTERNAL_ERROR", message: (e as Error).message } },
+      { status: 500 },
     );
   }
 }
 
 export async function POST(req: Request): Promise<Response> {
   const user = await bkend.me();
-  if (!user) return NextResponse.json({ error: { code: "UNAUTHENTICATED" } }, { status: 401 });
+  if (!user)
+    return NextResponse.json(
+      { error: { code: "UNAUTHENTICATED", message: "authentication required" } },
+      { status: 401 },
+    );
   const json = await req.json().catch(() => ({}));
   const parsed = TodoCreateSchema.safeParse(json);
   if (!parsed.success) {
@@ -50,9 +92,10 @@ export async function POST(req: Request): Promise<Response> {
     });
     return NextResponse.json({ data: created });
   } catch (e) {
+    if (e instanceof BkendError) return mapBkendError(e);
     return NextResponse.json(
-      { error: { code: "UPSTREAM_ERROR", message: (e as Error).message } },
-      { status: 502 },
+      { error: { code: "INTERNAL_ERROR", message: (e as Error).message } },
+      { status: 500 },
     );
   }
 }

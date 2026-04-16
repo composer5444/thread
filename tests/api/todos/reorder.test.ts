@@ -31,6 +31,9 @@ describe("POST /api/todos/reorder", () => {
   it("401 without cookie", async () => {
     const res = await POST(jsonReq({ id: UUID_1, status: "doing", sort_order: 2048 }));
     expect(res.status).toBe(401);
+    const body = await res.json();
+    expect(body.error.code).toBe("UNAUTHENTICATED");
+    expect(body.error.message).toBe("authentication required");
   });
 
   it("400 on invalid payload (bad status)", async () => {

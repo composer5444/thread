@@ -68,6 +68,7 @@ describe("GET /api/auth/me", () => {
     expect(res.status).toBe(401);
     const body = await res.json();
     expect(body.error.code).toBe("UNAUTHENTICATED");
+    expect(body.error.message).toBe("authentication required");
   });
   it("200 with valid cookie", async () => {
     await withFakeCookie("TEST_SESSION", async () => {
