@@ -33,14 +33,17 @@ export const TodoCreateSchema = z.object({
 });
 export type TodoCreate = z.infer<typeof TodoCreateSchema>;
 
+// Clearable fields accept `null` on PATCH so the editor can wipe a previously-set
+// value (gap-detector finding: JSON.stringify drops `undefined`, so sending
+// `undefined` from the editor silently left the DB value intact).
 export const TodoPatchSchema = z.object({
   title: titleSchema.optional(),
-  description: z.string().max(10_000).optional(),
+  description: z.string().max(10_000).nullable().optional(),
   status: TodoStatus.optional(),
   priority: Priority.optional(),
   source_tool: SourceTool.optional(),
-  artifact_url: urlSchema.optional(),
-  due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  artifact_url: urlSchema.nullable().optional(),
+  due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
 });
 export type TodoPatch = z.infer<typeof TodoPatchSchema>;
 

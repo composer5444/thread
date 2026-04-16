@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Todo, TodoCreate, TodoStatus, Priority, SourceTool } from "@/lib/types/todo";
+import type { Todo, TodoCreate, TodoPatch, TodoStatus, Priority, SourceTool } from "@/lib/types/todo";
 
 interface Props {
   mode: "create" | "edit";
@@ -77,14 +77,18 @@ export function TodoEditor({ mode, todo, onClose, onSaved }: Props) {
 
   async function save() {
     setSaving(true);
-    const payload: TodoCreate = {
+    // On PATCH, empty field → `null` so the server clears it (JSON.stringify drops
+    // `undefined`, which would otherwise leave the DB value intact — gap-detector bug).
+    // On POST (create), empty field → `undefined` so it's not sent (bkend default applies).
+    const emptyValue = mode === "create" ? undefined : null;
+    const payload: TodoCreate | TodoPatch = {
       title: title.trim(),
-      description: description || undefined,
+      description: description || emptyValue,
       status,
       priority,
       source_tool: source,
-      artifact_url: artifactUrl || undefined,
-      due_date: dueDate || undefined,
+      artifact_url: artifactUrl || emptyValue,
+      due_date: dueDate || emptyValue,
     };
     const url = mode === "create" ? "/api/todos" : `/api/todos/${todo!.id}`;
     const method = mode === "create" ? "POST" : "PATCH";

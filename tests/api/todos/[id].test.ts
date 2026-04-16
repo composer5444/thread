@@ -113,6 +113,29 @@ describe("PATCH /api/todos/[id]", () => {
       expect(body.data.completed_at).toBeUndefined();  // was never set
     });
   });
+
+  it("clears clearable fields when PATCH sends null", async () => {
+    // Seed row with due_date + artifact_url + description set.
+    db.rows[0].due_date = "2026-04-20";
+    db.rows[0].artifact_url = "https://example.com/a";
+    db.rows[0].description = "initial note";
+    await withFakeCookie("TEST_SESSION", async () => {
+      const res = await PATCH(
+        jsonReq("PATCH", { due_date: null, artifact_url: null, description: null }),
+        { params: Promise.resolve({ id: "id-1" }) },
+      );
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.data.due_date).toBeNull();
+      expect(body.data.artifact_url).toBeNull();
+      expect(body.data.description).toBeNull();
+      // And verify the row in db is actually cleared, not just the response.
+      const row = db.rows.find((r) => r.id === "id-1");
+      expect(row?.due_date).toBeNull();
+      expect(row?.artifact_url).toBeNull();
+      expect(row?.description).toBeNull();
+    });
+  });
 });
 
 describe("DELETE /api/todos/[id]", () => {

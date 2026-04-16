@@ -20,14 +20,19 @@ import { fetcher } from "@/lib/swr-fetcher";
 import { authChannel } from "@/lib/auth-channel";
 import { sortOrderBetween, rebalanceColumn } from "@/lib/sort-order";
 import { buildSourceUrl } from "@/lib/source-url";
-import type { Todo, TodoStatus, SourceTool } from "@/lib/types/todo";
+import { SourceToolSchema, type Todo, type TodoStatus, type SourceTool } from "@/lib/types/todo";
 
 const STATUSES: TodoStatus[] = ["todo", "doing", "done"];
 
 export function Board() {
   const router = useRouter();
   const params = useSearchParams();
-  const sourceParam = (params.get("source") as SourceTool | null) ?? null;
+  // Validate ?source= via zod before trusting it — an invalid value (e.g.
+  // /todos?source=garbage) would otherwise filter the board to zero rows
+  // silently. Falls back to null (show all) when absent or invalid.
+  const rawSource = params.get("source");
+  const parsedSource = rawSource ? SourceToolSchema.safeParse(rawSource) : null;
+  const sourceParam: SourceTool | null = parsedSource?.success ? parsedSource.data : null;
   const [editor, setEditor] = useState<{ mode: "create" | "edit"; todo?: Todo } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
