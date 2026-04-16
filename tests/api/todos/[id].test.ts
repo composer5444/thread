@@ -1,0 +1,118 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import { PATCH, DELETE } from "@/app/api/todos/[id]/route";
+import { db } from "../../msw/handlers";
+import { withFakeCookie } from "../../helpers/cookie";
+
+beforeEach(() => {
+  db.reset();
+  db.rows.push({
+    id: "id-1", user_id: "u1", title: "a",
+    status: "todo", priority: "normal", source_tool: "manual",
+    sort_order: 1024,
+    created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+  });
+});
+
+function jsonReq(method: string, body?: unknown): Request {
+  return new Request("http://x", {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+}
+
+describe("PATCH /api/todos/[id]", () => {
+  it("401 without cookie", async () => {
+    const res = await PATCH(jsonReq("PATCH", { title: "b" }), {
+      params: Promise.resolve({ id: "id-1" }),
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it("404 for unknown id", async () => {
+    await withFakeCookie("TEST_SESSION", async () => {
+      const res = await PATCH(jsonReq("PATCH", { title: "new" }), {
+        params: Promise.resolve({ id: "nope" }),
+      });
+      expect(res.status).toBe(404);
+      const body = await res.json();
+      expect(body.error.code).toBe("NOT_FOUND");
+    });
+  });
+
+  it("400 on invalid status enum", async () => {
+    await withFakeCookie("TEST_SESSION", async () => {
+      const res = await PATCH(jsonReq("PATCH", { status: "wrong" }), {
+        params: Promise.resolve({ id: "id-1" }),
+      });
+      expect(res.status).toBe(400);
+    });
+  });
+
+  it("sets completed_at when transitioning to done", async () => {
+    await withFakeCookie("TEST_SESSION", async () => {
+      const res = await PATCH(jsonReq("PATCH", { status: "done" }), {
+        params: Promise.resolve({ id: "id-1" }),
+      });
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.data.status).toBe("done");
+      expect(body.data.completed_at).toBeTruthy();
+      expect(typeof body.data.completed_at).toBe("string");
+    });
+  });
+
+  it("clears completed_at when leaving done", async () => {
+    db.rows[0].status = "done";
+    db.rows[0].completed_at = "2026-04-15T00:00:00Z";
+    await withFakeCookie("TEST_SESSION", async () => {
+      const res = await PATCH(jsonReq("PATCH", { status: "todo" }), {
+        params: Promise.resolve({ id: "id-1" }),
+      });
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.data.status).toBe("todo");
+      expect(body.data.completed_at).toBeNull();
+    });
+  });
+
+  it("updates arbitrary field without touching completed_at", async () => {
+    await withFakeCookie("TEST_SESSION", async () => {
+      const res = await PATCH(jsonReq("PATCH", { title: "renamed" }), {
+        params: Promise.resolve({ id: "id-1" }),
+      });
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.data.title).toBe("renamed");
+      expect(body.data.completed_at).toBeUndefined();  // was never set
+    });
+  });
+});
+
+describe("DELETE /api/todos/[id]", () => {
+  it("401 without cookie", async () => {
+    const res = await DELETE(jsonReq("DELETE"), {
+      params: Promise.resolve({ id: "id-1" }),
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it("204 on successful delete", async () => {
+    await withFakeCookie("TEST_SESSION", async () => {
+      const res = await DELETE(jsonReq("DELETE"), {
+        params: Promise.resolve({ id: "id-1" }),
+      });
+      expect(res.status).toBe(204);
+      expect(db.rows).toHaveLength(0);
+    });
+  });
+
+  it("204 idempotent — missing id still returns 204", async () => {
+    await withFakeCookie("TEST_SESSION", async () => {
+      const res = await DELETE(jsonReq("DELETE"), {
+        params: Promise.resolve({ id: "nope" }),
+      });
+      expect(res.status).toBe(204);
+    });
+  });
+});
