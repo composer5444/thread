@@ -1,24 +1,12 @@
 import { NextResponse } from "next/server";
-import { bkend, BkendError } from "@/lib/bkend";
+import { bkend } from "@/lib/bkend";
 import { TodoPatchSchema, type Todo } from "@/lib/types/todo";
+import { mapUpstreamError } from "@/app/api/_lib/upstream-error";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 async function requireUser(): Promise<{ user_id: string; email: string } | null> {
   return await bkend.me();
-}
-
-// Map a BkendError to a NextResponse per spec §4. See app/api/todos/route.ts
-// for the rationale on 4xx → 500 vs 5xx/timeout → 502.
-function mapBkendError(e: BkendError): NextResponse {
-  const is5xxOrTimeout =
-    e.status === "timeout" ||
-    e.status === "unknown" ||
-    (typeof e.status === "number" && e.status >= 500);
-  return NextResponse.json(
-    { error: { code: "UPSTREAM_ERROR", message: e.message } },
-    { status: is5xxOrTimeout ? 502 : 500 },
-  );
 }
 
 export async function PATCH(req: Request, ctx: Ctx): Promise<Response> {
@@ -67,11 +55,7 @@ export async function PATCH(req: Request, ctx: Ctx): Promise<Response> {
     }
     return NextResponse.json({ data: updated });
   } catch (e) {
-    if (e instanceof BkendError) return mapBkendError(e);
-    return NextResponse.json(
-      { error: { code: "INTERNAL_ERROR", message: (e as Error).message } },
-      { status: 500 },
-    );
+    return mapUpstreamError(e, "PATCH /api/todos/[id]");
   }
 }
 
@@ -95,10 +79,6 @@ export async function DELETE(_req: Request, ctx: Ctx): Promise<Response> {
     await bkend.deleteTodo(id);
     return new NextResponse(null, { status: 204 });
   } catch (e) {
-    if (e instanceof BkendError) return mapBkendError(e);
-    return NextResponse.json(
-      { error: { code: "INTERNAL_ERROR", message: (e as Error).message } },
-      { status: 500 },
-    );
+    return mapUpstreamError(e, "DELETE /api/todos/[id]");
   }
 }

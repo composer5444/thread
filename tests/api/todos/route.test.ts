@@ -149,10 +149,16 @@ describe("POST /api/todos", () => {
 // D5 — distinguish bkend 4xx (unexpected from our own trusted backend → 500)
 // from 5xx/timeout (upstream outage → 502 per spec §4).
 describe("GET /api/todos — bkend error mapping (D5)", () => {
-  it("bkend 5xx → 502 UPSTREAM_ERROR", async () => {
+  it("bkend 5xx → 502 UPSTREAM_ERROR (does NOT leak upstream body)", async () => {
+    // The upstream body contains a recognizable token; the client response
+    // must be sanitized so the token never appears in `error.message`
+    // (spec §4 no-info-leak principle, extended to upstream bodies).
     server.use(
       http.get("https://api.bkend.test/v1/data/todos", () =>
-        HttpResponse.json({ error: "boom" }, { status: 503 }),
+        HttpResponse.json(
+          { error: "boom", detail: "SENSITIVE_TABLE_NAME_X42 column=user_email" },
+          { status: 503 },
+        ),
       ),
     );
     await withFakeCookie("TEST_SESSION", async () => {
@@ -161,13 +167,19 @@ describe("GET /api/todos — bkend error mapping (D5)", () => {
       const body = await res.json();
       expect(body.error.code).toBe("UPSTREAM_ERROR");
       expect(typeof body.error.message).toBe("string");
+      // Client body must NOT contain the upstream response fragment.
+      expect(body.error.message).not.toContain("SENSITIVE_TABLE_NAME_X42");
+      expect(body.error.message).not.toContain("user_email");
     });
   });
 
-  it("bkend 4xx → 500 UPSTREAM_ERROR (does NOT leak upstream status)", async () => {
+  it("bkend 4xx → 500 UPSTREAM_ERROR (does NOT leak upstream status or body)", async () => {
     server.use(
       http.get("https://api.bkend.test/v1/data/todos", () =>
-        HttpResponse.json({ error: "bad request" }, { status: 400 }),
+        HttpResponse.json(
+          { error: "bad request", hint: "SENSITIVE_TABLE_NAME_X42 conflict" },
+          { status: 400 },
+        ),
       ),
     );
     await withFakeCookie("TEST_SESSION", async () => {
@@ -177,6 +189,8 @@ describe("GET /api/todos — bkend error mapping (D5)", () => {
       expect(res.status).toBe(500);
       const body = await res.json();
       expect(body.error.code).toBe("UPSTREAM_ERROR");
+      // Client body must NOT contain the upstream response fragment.
+      expect(body.error.message).not.toContain("SENSITIVE_TABLE_NAME_X42");
     });
   });
 });

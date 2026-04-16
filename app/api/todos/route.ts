@@ -1,23 +1,8 @@
 import { NextResponse } from "next/server";
-import { bkend, BkendError } from "@/lib/bkend";
+import { bkend } from "@/lib/bkend";
 import { TodoCreateSchema, SourceToolSchema, type Todo } from "@/lib/types/todo";
 import { nextSortOrder } from "@/lib/sort-order";
-
-// Map a BkendError to a NextResponse per spec §4:
-//   - 5xx / timeout upstream  → 502 UPSTREAM_ERROR
-//   - 4xx upstream (unexpected from our own trusted backend) → 500
-//     UPSTREAM_ERROR (preserves provenance info; does NOT leak upstream
-//     status to avoid confusing clients with foreign HTTP semantics)
-function mapBkendError(e: BkendError): NextResponse {
-  const is5xxOrTimeout =
-    e.status === "timeout" ||
-    e.status === "unknown" ||
-    (typeof e.status === "number" && e.status >= 500);
-  return NextResponse.json(
-    { error: { code: "UPSTREAM_ERROR", message: e.message } },
-    { status: is5xxOrTimeout ? 502 : 500 },
-  );
-}
+import { mapUpstreamError } from "@/app/api/_lib/upstream-error";
 
 export async function GET(req: Request): Promise<Response> {
   const user = await bkend.me();
@@ -49,11 +34,7 @@ export async function GET(req: Request): Promise<Response> {
     const rows = await bkend.listTodos(sourceFilter ? { source_tool: sourceFilter } : undefined);
     return NextResponse.json({ data: rows });
   } catch (e) {
-    if (e instanceof BkendError) return mapBkendError(e);
-    return NextResponse.json(
-      { error: { code: "INTERNAL_ERROR", message: (e as Error).message } },
-      { status: 500 },
-    );
+    return mapUpstreamError(e, "GET /api/todos");
   }
 }
 
@@ -92,10 +73,6 @@ export async function POST(req: Request): Promise<Response> {
     });
     return NextResponse.json({ data: created });
   } catch (e) {
-    if (e instanceof BkendError) return mapBkendError(e);
-    return NextResponse.json(
-      { error: { code: "INTERNAL_ERROR", message: (e as Error).message } },
-      { status: 500 },
-    );
+    return mapUpstreamError(e, "POST /api/todos");
   }
 }
