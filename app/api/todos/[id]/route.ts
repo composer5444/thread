@@ -24,7 +24,15 @@ export async function PATCH(req: Request, ctx: Ctx): Promise<Response> {
   try {
     const existing = await bkend.listTodos();
     const current = existing.find((r: Todo) => r.id === id);
-    if (!current) return NextResponse.json({ error: { code: "NOT_FOUND" } }, { status: 404 });
+    // Defence-in-depth (spec §6 Security): verify ownership even though
+    // single-user. Missing id or foreign-user id → 404 (spec §4 "no info
+    // leak: id absent or belongs to another user → 404 NOT_FOUND").
+    if (!current || current.user_id !== user.user_id) {
+      return NextResponse.json(
+        { error: { code: "NOT_FOUND", message: "todo not found" } },
+        { status: 404 },
+      );
+    }
     const patch: Record<string, unknown> = { ...parsed.data, updated_at: new Date().toISOString() };
     if (parsed.data.status !== undefined) {
       if (parsed.data.status === "done" && current.status !== "done") {
@@ -34,7 +42,12 @@ export async function PATCH(req: Request, ctx: Ctx): Promise<Response> {
       }
     }
     const updated = await bkend.patchTodo(id, patch);
-    if (!updated) return NextResponse.json({ error: { code: "NOT_FOUND" } }, { status: 404 });
+    if (!updated) {
+      return NextResponse.json(
+        { error: { code: "NOT_FOUND", message: "todo not found" } },
+        { status: 404 },
+      );
+    }
     return NextResponse.json({ data: updated });
   } catch (e) {
     return NextResponse.json(
@@ -49,6 +62,14 @@ export async function DELETE(_req: Request, ctx: Ctx): Promise<Response> {
   if (!user) return NextResponse.json({ error: { code: "UNAUTHENTICATED" } }, { status: 401 });
   const { id } = await ctx.params;
   try {
+    // Spec §4: DELETE is idempotent (already-deleted → 204) and no info
+    // leak (foreign-user id → 404 for PATCH, but for DELETE idempotency
+    // + no-leak both mean return 204 without performing the delete).
+    const existing = await bkend.listTodos();
+    const current = existing.find((r: Todo) => r.id === id);
+    if (!current || current.user_id !== user.user_id) {
+      return new NextResponse(null, { status: 204 });
+    }
     await bkend.deleteTodo(id);
     return new NextResponse(null, { status: 204 });
   } catch (e) {

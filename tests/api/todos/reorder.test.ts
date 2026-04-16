@@ -63,6 +63,27 @@ describe("POST /api/todos/reorder", () => {
     });
   });
 
+  it("returns 404 when row belongs to another user (no info leak)", async () => {
+    // Seed a row owned by u2 with UUID_2. Authenticated as u1.
+    db.rows.push({
+      id: UUID_2, user_id: "u2", title: "other-user's todo",
+      status: "todo", priority: "normal", source_tool: "manual",
+      sort_order: 2048,
+      created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    });
+    await withFakeCookie("TEST_SESSION", async () => {
+      const res = await POST(jsonReq({ id: UUID_2, status: "done", sort_order: 9999 }));
+      expect(res.status).toBe(404);
+      const body = await res.json();
+      expect(body.error.code).toBe("NOT_FOUND");
+      expect(body.error.message).toBe("todo not found");
+      // Row must be unchanged.
+      const row = db.rows.find((r) => r.id === UUID_2);
+      expect(row?.status).toBe("todo");
+      expect(row?.sort_order).toBe(2048);
+    });
+  });
+
   it("updates status and sort_order", async () => {
     await withFakeCookie("TEST_SESSION", async () => {
       const res = await POST(jsonReq({ id: UUID_1, status: "doing", sort_order: 2048 }));

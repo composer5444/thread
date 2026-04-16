@@ -17,7 +17,14 @@ export async function POST(req: Request): Promise<Response> {
   try {
     const existing = await bkend.listTodos();
     const current = existing.find((r: Todo) => r.id === parsed.data.id);
-    if (!current) return NextResponse.json({ error: { code: "NOT_FOUND" } }, { status: 404 });
+    // Defence-in-depth (spec §6): ownership check. Missing id or
+    // foreign-user id → 404 (spec §4 "no info leak").
+    if (!current || current.user_id !== user.user_id) {
+      return NextResponse.json(
+        { error: { code: "NOT_FOUND", message: "todo not found" } },
+        { status: 404 },
+      );
+    }
     const patch: Record<string, unknown> = {
       status: parsed.data.status,
       sort_order: parsed.data.sort_order,
@@ -29,7 +36,12 @@ export async function POST(req: Request): Promise<Response> {
       patch.completed_at = null;
     }
     const updated = await bkend.patchTodo(parsed.data.id, patch);
-    if (!updated) return NextResponse.json({ error: { code: "NOT_FOUND" } }, { status: 404 });
+    if (!updated) {
+      return NextResponse.json(
+        { error: { code: "NOT_FOUND", message: "todo not found" } },
+        { status: 404 },
+      );
+    }
     return NextResponse.json({ data: updated });
   } catch (e) {
     return NextResponse.json(

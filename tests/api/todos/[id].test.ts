@@ -40,6 +40,29 @@ describe("PATCH /api/todos/[id]", () => {
     });
   });
 
+  it("returns 404 when row belongs to another user (no info leak)", async () => {
+    // Seed a row owned by u2. MSW's GET returns all rows so the route
+    // handler's ownership check is exercised (defence-in-depth).
+    db.rows.push({
+      id: "id-other", user_id: "u2", title: "other-user's todo",
+      status: "todo", priority: "normal", source_tool: "manual",
+      sort_order: 2048,
+      created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    });
+    await withFakeCookie("TEST_SESSION", async () => {
+      const res = await PATCH(jsonReq("PATCH", { title: "hack" }), {
+        params: Promise.resolve({ id: "id-other" }),
+      });
+      expect(res.status).toBe(404);
+      const body = await res.json();
+      expect(body.error.code).toBe("NOT_FOUND");
+      expect(body.error.message).toBe("todo not found");
+      // Row must be unchanged — title still the seeded value.
+      const row = db.rows.find((r) => r.id === "id-other");
+      expect(row?.title).toBe("other-user's todo");
+    });
+  });
+
   it("400 on invalid status enum", async () => {
     await withFakeCookie("TEST_SESSION", async () => {
       const res = await PATCH(jsonReq("PATCH", { status: "wrong" }), {
@@ -113,6 +136,27 @@ describe("DELETE /api/todos/[id]", () => {
         params: Promise.resolve({ id: "nope" }),
       });
       expect(res.status).toBe(204);
+    });
+  });
+
+  it("returns 204 and does NOT delete when row belongs to another user", async () => {
+    // Seed a row owned by u2. The idempotent + no-info-leak contract
+    // means we return 204 without actually deleting.
+    db.rows.push({
+      id: "id-other", user_id: "u2", title: "other-user's todo",
+      status: "todo", priority: "normal", source_tool: "manual",
+      sort_order: 2048,
+      created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    });
+    await withFakeCookie("TEST_SESSION", async () => {
+      const res = await DELETE(jsonReq("DELETE"), {
+        params: Promise.resolve({ id: "id-other" }),
+      });
+      expect(res.status).toBe(204);
+      // Row must still exist — we refused to delete someone else's row.
+      const row = db.rows.find((r) => r.id === "id-other");
+      expect(row).toBeDefined();
+      expect(row?.user_id).toBe("u2");
     });
   });
 });
