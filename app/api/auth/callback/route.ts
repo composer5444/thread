@@ -19,7 +19,11 @@ export async function GET(req: Request): Promise<Response> {
       name: SESSION_COOKIE,
       value: accessToken,
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      // Spec §2: HttpOnly + Secure + SameSite=Lax unconditional. Modern
+      // browsers treat localhost as a secure context, so Secure cookies
+      // work over http://localhost during dev. Defence-in-depth for any
+      // non-localhost HTTP dev host (cookie won't transmit — correct).
+      secure: true,
       sameSite: "lax",
       path: "/",
       maxAge: expiresIn,

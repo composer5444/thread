@@ -19,6 +19,7 @@ import { OfflineBanner } from "./OfflineBanner";
 import { fetcher } from "@/lib/swr-fetcher";
 import { authChannel } from "@/lib/auth-channel";
 import { sortOrderBetween, rebalanceColumn } from "@/lib/sort-order";
+import { buildSourceUrl } from "@/lib/source-url";
 import type { Todo, TodoStatus, SourceTool } from "@/lib/types/todo";
 
 const STATUSES: TodoStatus[] = ["todo", "doing", "done"];
@@ -83,11 +84,10 @@ export function Board() {
   }, [filtered]);
 
   function setSource(v: SourceTool | null) {
-    const next = new URLSearchParams(params.toString());
-    if (v) next.set("source", v);
-    else next.delete("source");
     // Spec §4: filter chip changes shouldn't pollute history — use replace.
-    router.replace(`/todos?${next.toString()}`);
+    // URL-building logic lives in lib/source-url.ts so it's unit-testable
+    // without mocking next/navigation (M10).
+    router.replace(buildSourceUrl("/todos", params, v));
   }
 
   async function handleCheck(todo: Todo) {

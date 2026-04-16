@@ -16,6 +16,7 @@ export function LogoutButton() {
   return (
     <button
       type="button"
+      aria-label="로그아웃"
       onClick={logout}
       className="text-xs text-gray-600 underline"
     >
