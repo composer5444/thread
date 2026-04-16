@@ -1,0 +1,65 @@
+import { z } from "zod";
+
+export const TodoStatus = z.enum(["todo", "doing", "done"]);
+export type TodoStatus = z.infer<typeof TodoStatus>;
+
+export const Priority = z.enum(["high", "normal", "low"]);
+export type Priority = z.infer<typeof Priority>;
+
+export const SourceTool = z.enum(["manual", "hospital-blog", "shortform", "threads"]);
+export type SourceTool = z.infer<typeof SourceTool>;
+
+const titleSchema = z
+  .string()
+  .min(1)
+  .max(200)
+  .refine((s) => s.trim().length > 0, { message: "title cannot be whitespace-only" });
+
+const urlSchema = z
+  .string()
+  .url()
+  .refine((u) => /^https?:\/\//i.test(u), { message: "url must be http or https" });
+
+export const TodoCreateSchema = z.object({
+  title: titleSchema,
+  description: z.string().max(10_000).optional(),
+  status: TodoStatus.optional(),
+  priority: Priority.optional(),
+  source_tool: SourceTool.optional(),
+  artifact_url: urlSchema.optional(),
+  due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+});
+export type TodoCreate = z.infer<typeof TodoCreateSchema>;
+
+export const TodoPatchSchema = z.object({
+  title: titleSchema.optional(),
+  description: z.string().max(10_000).optional(),
+  status: TodoStatus.optional(),
+  priority: Priority.optional(),
+  source_tool: SourceTool.optional(),
+  artifact_url: urlSchema.optional(),
+  due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+});
+export type TodoPatch = z.infer<typeof TodoPatchSchema>;
+
+export const ReorderSchema = z.object({
+  id: z.string().uuid(),
+  status: TodoStatus,
+  sort_order: z.number().int().nonnegative(),
+});
+
+export interface Todo {
+  id: string;
+  user_id: string;
+  title: string;
+  description?: string | null;
+  status: TodoStatus;
+  priority: Priority;
+  source_tool: SourceTool;
+  artifact_url?: string | null;
+  due_date?: string | null;
+  sort_order: number;
+  completed_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
