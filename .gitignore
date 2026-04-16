@@ -49,3 +49,5 @@ next-env.d.ts
 
 # assets (embedded git repo)
 /assets/
+# superpowers brainstorm
+.superpowers/
