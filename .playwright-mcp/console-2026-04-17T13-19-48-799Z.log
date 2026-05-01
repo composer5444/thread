@@ -1,0 +1,40 @@
+[     136ms] [INFO] Resource Sentinel initialized... @ https://steep-chinchilla-c5e.notion.site/AI-2eeb841e48688019a741cfe25eaf2ff2?pvs=74:0
+[     676ms] [INFO] 2026-04-17T13:19:49.474Z [info] PageLoader: loserAborted {data: Object} @ https://steep-chinchilla-c5e.notion.site/_assets/app-d59ac7b9d96054e8.js:67
+[     904ms] [INFO] 2026-04-17T13:19:49.701Z [info] FeatureFlagTransactionQueue: preferIndexedDB {team: no-team-specified} @ https://steep-chinchilla-c5e.notion.site/_assets/app-d59ac7b9d96054e8.js:67
+[    1004ms] [WARNING]   WARN  [Statsig] Creating multiple Statsig clients with the same SDK key can lead to unexpected behavior. Multi-instance support requires different SDK keys. @ https://steep-chinchilla-c5e.notion.site/_assets/28911-57a594c232048bee.js:0
+[    1109ms] [INFO] 2026-04-17T13:19:49.907Z [info] appHelpers: shouldShowError {data: Object} @ https://steep-chinchilla-c5e.notion.site/_assets/app-d59ac7b9d96054e8.js:67
+[    1126ms] [INFO] 2026-04-17T13:19:49.924Z [info] appHelpers: shouldShowError {data: Object} @ https://steep-chinchilla-c5e.notion.site/_assets/app-d59ac7b9d96054e8.js:67
+[    1157ms] [LOG] %c
+	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+	nnnn                         nnnn
+	nnnnnnn                          nnnn
+	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+	nnnnnnnn                           nnn
+	nnnnnnnn    nnnnnnnn     nnnnnnn   nnn
+	nnnnnnnn      nnnnnnn      nnn     nnn
+	nnnnnnnn      nnnnnnnn     nnn     nnn
+	nnnnnnnn      nnnnnnnnnn   nnn     nnn
+	nnnnnnnn      nnn nnnnnnn  nnn     nnn
+	nnnnnnnn      nnn  nnnnnnnnnnn     nnn
+	nnnnnnnn      nnn   nnnnnnnnnn     nnn
+	nnnnnnnn      nnn     nnnnnnnn     nnn
+	nnnnnnnn      nnn      nnnnnnn     nnn
+	nnnnnnnn    nnnnnnnn    nnnnnn     nnn
+	  nnnnnn                           nnn
+		nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn		We're hiring!
+		  nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn		notion.so/careers
+
+	“yeah, I would probably eat a lemon for one hundred dollars” -- Ivan Zhao (2023-07-14)
+				  font-family: monospace @ https://steep-chinchilla-c5e.notion.site/_assets/mainApp-00d3dc3e7f801059.js:0
+[    1738ms] [ERROR] Could not find character in emojiData: 💡 @ https://steep-chinchilla-c5e.notion.site/_assets/77716-5f8e6d5630cc8b54.js:27
+[    1816ms] [ERROR] Could not find character in emojiData: 🧡 @ https://steep-chinchilla-c5e.notion.site/_assets/77716-5f8e6d5630cc8b54.js:27
+[    1926ms] [ERROR] Could not find character in emojiData: ✨ @ https://steep-chinchilla-c5e.notion.site/_assets/77716-5f8e6d5630cc8b54.js:27
+[    1979ms] [ERROR] Could not find character in emojiData: 💡 @ https://steep-chinchilla-c5e.notion.site/_assets/77716-5f8e6d5630cc8b54.js:27
+[    2377ms] [ERROR] Could not find character in emojiData: 🧡 @ https://steep-chinchilla-c5e.notion.site/_assets/77716-5f8e6d5630cc8b54.js:27
+[    3034ms] [WARNING] Ignoring inability to install OPFS sqlite3_vfs: Cannot install OPFS: Missing SharedArrayBuffer and/or Atomics. The server must emit the COOP/COEP response headers to enable those. See https://sqlite.org/wasm/doc/trunk/persistence.md#coop-coep @ https://steep-chinchilla-c5e.notion.site/_assets/wasm-sqlite-worker-9ac1f49cf5211640.js:0
+[    3071ms] [INFO] 2026-04-17T13:19:51.869Z [error] handleRestrictedStateForResponse: callApi {data: Object} @ https://steep-chinchilla-c5e.notion.site/_assets/app-d59ac7b9d96054e8.js:67
+[    3083ms] [INFO] 2026-04-17T13:19:51.881Z [error] handleRestrictedStateForResponse: callApi {data: Object} @ https://steep-chinchilla-c5e.notion.site/_assets/app-d59ac7b9d96054e8.js:67
+[    3086ms] [INFO] 2026-04-17T13:19:51.885Z [error] handleRestrictedStateForResponse: callApi {data: Object} @ https://steep-chinchilla-c5e.notion.site/_assets/app-d59ac7b9d96054e8.js:67
+[    3953ms] [WARNING] Amplitude Logger [Warn]: Event not tracked, no destination plugins on the instance @ https://steep-chinchilla-c5e.notion.site/_assets/transport-support-ba721c6e8ff031b7.js:0
+[    3959ms] [INFO] 2026-04-17T13:19:52.757Z [error] eventTrailApiHelpers: trackFailure {error: Object} @ https://steep-chinchilla-c5e.notion.site/_assets/app-d59ac7b9d96054e8.js:67

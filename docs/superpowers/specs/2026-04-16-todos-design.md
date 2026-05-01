@@ -276,7 +276,7 @@ All routes:
 
 - Token expired (401) → fetcher redirects to `/login` and clears SWR cache.
 - Logout in another tab → `BroadcastChannel("auth")` → other tabs force-refresh.
-- Magic link expired/invalid → callback returns `302 → /login?error=expired`.
+- Magic link expired/invalid → callback rㄴㅇeturns `302 → /login?error=expired`.
 
 ### Concurrency / multi-tab
 

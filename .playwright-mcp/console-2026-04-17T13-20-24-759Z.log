@@ -1,0 +1,35 @@
+[     192ms] [INFO] Resource Sentinel initialized... @ https://steep-chinchilla-c5e.notion.site/AI-2eeb841e48688019a741cfe25eaf2ff2:0
+[     999ms] [INFO] 2026-04-17T13:20:25.756Z [info] FeatureFlagTransactionQueue: preferIndexedDB {team: no-team-specified} @ https://steep-chinchilla-c5e.notion.site/_assets/app-d59ac7b9d96054e8.js:67
+[    1081ms] [INFO] 2026-04-17T13:20:25.838Z [info] appHelpers: shouldShowError {data: Object} @ https://steep-chinchilla-c5e.notion.site/_assets/app-d59ac7b9d96054e8.js:67
+[    1089ms] [INFO] 2026-04-17T13:20:25.847Z [info] appHelpers: shouldShowError {data: Object} @ https://steep-chinchilla-c5e.notion.site/_assets/app-d59ac7b9d96054e8.js:67
+[    1130ms] [LOG] %c
+	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+	nnnn                         nnnn
+	nnnnnnn                          nnnn
+	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+	nnnnnnnn                           nnn
+	nnnnnnnn    nnnnnnnn     nnnnnnn   nnn
+	nnnnnnnn      nnnnnnn      nnn     nnn
+	nnnnnnnn      nnnnnnnn     nnn     nnn
+	nnnnnnnn      nnnnnnnnnn   nnn     nnn
+	nnnnnnnn      nnn nnnnnnn  nnn     nnn
+	nnnnnnnn      nnn  nnnnnnnnnnn     nnn
+	nnnnnnnn      nnn   nnnnnnnnnn     nnn
+	nnnnnnnn      nnn     nnnnnnnn     nnn
+	nnnnnnnn      nnn      nnnnnnn     nnn
+	nnnnnnnn    nnnnnnnn    nnnnnn     nnn
+	  nnnnnn                           nnn
+		nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn		We're hiring!
+		  nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn		notion.so/careers
+
+	“yeah, I would probably eat a lemon for one hundred dollars” -- Ivan Zhao (2023-07-14)
+				  font-family: monospace @ https://steep-chinchilla-c5e.notion.site/_assets/mainApp-00d3dc3e7f801059.js:0
+[    1528ms] [WARNING] Amplitude Logger [Warn]: Event not tracked, no destination plugins on the instance @ https://steep-chinchilla-c5e.notion.site/_assets/transport-support-ba721c6e8ff031b7.js:0
+[    1531ms] [INFO] 2026-04-17T13:20:26.289Z [error] eventTrailApiHelpers: trackFailure {error: Object} @ https://steep-chinchilla-c5e.notion.site/_assets/app-d59ac7b9d96054e8.js:67
+[    1539ms] [INFO] 2026-04-17T13:20:26.297Z [error] handleRestrictedStateForResponse: callApi {data: Object} @ https://steep-chinchilla-c5e.notion.site/_assets/app-d59ac7b9d96054e8.js:67
+[    1583ms] [WARNING] Ignoring inability to install OPFS sqlite3_vfs: Cannot install OPFS: Missing SharedArrayBuffer and/or Atomics. The server must emit the COOP/COEP response headers to enable those. See https://sqlite.org/wasm/doc/trunk/persistence.md#coop-coep @ https://steep-chinchilla-c5e.notion.site/_assets/wasm-sqlite-worker-9ac1f49cf5211640.js:0
+[    1622ms] [INFO] 2026-04-17T13:20:26.380Z [info] syncRecordValuesBatched: recordPointerMissingSpaceId {actor: Object, data: Object} @ https://steep-chinchilla-c5e.notion.site/_assets/app-d59ac7b9d96054e8.js:67
+[    1644ms] [INFO] 2026-04-17T13:20:26.403Z [info] PageLoader: loserAborted {data: Object} @ https://steep-chinchilla-c5e.notion.site/_assets/app-d59ac7b9d96054e8.js:67
+[    2814ms] [WARNING]   WARN  [Statsig] 'StatsigUser.customIDs.stableID' mismatch @ https://steep-chinchilla-c5e.notion.site/_assets/28911-57a594c232048bee.js:0
+[    2819ms] [WARNING]   WARN  [Statsig] 'StatsigUser.customIDs.stableID' mismatch @ https://steep-chinchilla-c5e.notion.site/_assets/28911-57a594c232048bee.js:0

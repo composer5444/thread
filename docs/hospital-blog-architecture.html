@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Hospital Blog Team Agent Architecture (v2.1)</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c232c; --border:#30363d;
+    --fg:#e6edf3; --muted:#8b949e; --accent:#58a6ff;
+    --blue:#58a6ff; --cyan:#39d0d8; --green:#3fb950; --yellow:#e3b341;
+    --red:#ff7b72; --orange:#ff9d5c; --purple:#bc8cff; --pink:#ff8ac8;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);
+    font-family:"Pretendard","Inter","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+    line-height:1.55;-webkit-font-smoothing:antialiased}
+  a{color:var(--accent);text-decoration:none}
+  .wrap{max-width:1320px;margin:0 auto;padding:36px 24px 80px}
+  header{display:flex;flex-direction:column;gap:6px;margin-bottom:28px;border-bottom:1px solid var(--border);padding-bottom:18px}
+  header h1{margin:0;font-size:28px;letter-spacing:-.3px}
+  header .sub{color:var(--muted);font-size:14px}
+  header .meta{display:flex;gap:14px;margin-top:10px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+  header .meta span{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:4px 10px}
+
+  section{margin:32px 0}
+  h2{font-size:18px;margin:0 0 14px;letter-spacing:-.2px;display:flex;align-items:center;gap:10px}
+  h2 .n{font-family:"JetBrains Mono",monospace;color:var(--accent);background:rgba(88,166,255,.1);padding:2px 8px;border-radius:6px;font-size:13px}
+  h3{font-size:14px;color:var(--muted);margin:18px 0 10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+
+  /* Layer stack */
+  .layers{display:grid;grid-template-columns:1fr;gap:10px}
+  .layer{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px 18px}
+  .layer .tag{font-family:"JetBrains Mono",monospace;color:var(--accent);font-size:12px;margin-right:10px}
+  .layer .t{font-weight:600}
+  .layer .d{color:var(--muted);font-size:13px;margin-top:4px}
+
+  /* Pipeline diagram */
+  .pipe{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:24px}
+  .row{display:flex;justify-content:center;align-items:stretch;gap:16px;flex-wrap:wrap}
+  .arrow{display:flex;justify-content:center;align-items:center;color:var(--muted);font-size:20px;margin:8px 0}
+  .step-label{text-align:center;color:var(--muted);font-size:12px;margin:14px 0 8px;font-family:"JetBrains Mono",monospace;letter-spacing:.5px}
+  .step-label em{font-style:normal;color:var(--accent)}
+
+  /* Agent card */
+  .agent{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;min-width:230px;max-width:290px;display:flex;flex-direction:column;gap:8px;position:relative;overflow:hidden}
+  .agent::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--border)}
+  .agent.blue::before{background:var(--blue)}
+  .agent.cyan::before{background:var(--cyan)}
+  .agent.green::before{background:var(--green)}
+  .agent.yellow::before{background:var(--yellow)}
+  .agent.red::before{background:var(--red)}
+  .agent.orange::before{background:var(--orange)}
+  .agent .name{font-weight:700;font-size:14px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding-left:8px}
+  .agent .emoji{font-size:16px}
+  .agent .desc{color:var(--muted);font-size:12px;padding-left:8px}
+  .agent .meta{display:flex;gap:6px;flex-wrap:wrap;padding-left:8px}
+  .chip{font-family:"JetBrains Mono",monospace;font-size:11px;padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--muted)}
+  .chip.model-haiku{color:#ffa657;border-color:rgba(255,166,87,.25)}
+  .chip.model-sonnet{color:#56d364;border-color:rgba(86,211,100,.25)}
+  .chip.model-opus{color:#d2a8ff;border-color:rgba(210,168,255,.3)}
+  .chip.io{color:var(--cyan);border-color:rgba(57,208,216,.3)}
+
+  /* Parallel bracket */
+  .parallel{position:relative;padding:10px 14px;border:1px dashed rgba(255,255,255,.1);border-radius:12px;background:rgba(255,255,255,.015)}
+  .parallel .ptag{position:absolute;top:-10px;left:14px;background:var(--panel);padding:0 8px;font-size:11px;font-family:"JetBrains Mono",monospace;color:var(--accent);letter-spacing:.5px}
+
+  /* Judge + branching */
+  .judge-wrap{display:flex;justify-content:center;margin-top:14px}
+  .judge{background:linear-gradient(180deg,#1d232c 0%,#161b22 100%);border:1px solid #3b2a18;border-radius:12px;padding:18px 20px;min-width:300px;box-shadow:0 0 0 1px rgba(255,157,92,.15),0 8px 24px -12px rgba(255,157,92,.25)}
+  .judge::before{background:var(--orange)!important}
+  .judge .badge{display:inline-block;background:rgba(255,157,92,.12);color:var(--orange);font-family:"JetBrains Mono",monospace;font-size:11px;padding:2px 8px;border-radius:6px;margin-bottom:6px}
+
+  .branch{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+  .branch-box{border:1px solid var(--border);background:var(--panel);border-radius:10px;padding:14px 16px}
+  .branch-box.approve{border-color:rgba(63,185,80,.3)}
+  .branch-box.revise{border-color:rgba(227,179,65,.3)}
+  .branch-box .tag{font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.5px;padding:2px 8px;border-radius:6px;display:inline-block;margin-bottom:6px}
+  .branch-box.approve .tag{color:var(--green);background:rgba(63,185,80,.1)}
+  .branch-box.revise .tag{color:var(--yellow);background:rgba(227,179,65,.1)}
+
+  /* Table */
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--border);border-radius:10px;overflow:hidden;font-size:13px}
+  th,td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--border);vertical-align:top}
+  th{background:#1c232c;color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+  tr:last-child td{border-bottom:none}
+  td code{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--cyan);background:rgba(57,208,216,.08);padding:1px 6px;border-radius:4px}
+
+  /* Legend */
+  .legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
+  .leg{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+  .leg .sw{width:10px;height:10px;border-radius:2px}
+
+  /* Info boxes */
+  .note{background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.2);border-radius:8px;padding:12px 14px;font-size:13px;color:#c9d7e6}
+  .note strong{color:var(--accent)}
+
+  .footer{color:var(--muted);font-size:12px;text-align:center;margin-top:40px;padding-top:20px;border-top:1px solid var(--border)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>🏥 Hospital Blog Team Agent 설계도</h1>
+  <div class="sub">v2.1 — 9 서브에이전트 (8 workers + 1 judge) · 1-level chain · 공식 Claude Code Skills + Sub-agents 가이드 준수</div>
+  <div class="meta">
+    <span>Feature: <code>hospital-blog-auto</code></span>
+    <span>Level: Dynamic</span>
+    <span>Runtime budget: 15 min</span>
+    <span>Revision budget: 2 cycles</span>
+    <span>작성: 2026-04-16</span>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">L1–L3</span> 아키텍처 레이어</h2>
+  <div class="layers">
+    <div class="layer"><span class="tag">L1</span><span class="t">User Entry</span> · <code>/hospital-blog {keyword}</code> 스킬
+      <div class="d">사용자 진입점. 키워드 입력 1개로 파이프라인 트리거.</div></div>
+    <div class="layer"><span class="tag">L2</span><span class="t">Orchestrator (Main 대화)</span>
+      <div class="d">Skill 본문이 main 대화 Claude로 실행되어 9개 서브에이전트를 순차·병렬 chain + revision loop 제어. 공식 가이드: <em>"chain subagents from the main conversation"</em></div></div>
+    <div class="layer"><span class="tag">L3a</span><span class="t">Workers — Data & Write (5)</span>
+      <div class="d">naver-scraper, content-parser, subtopic-extractor, seo-morpheme-analyzer, blog-writer</div></div>
+    <div class="layer"><span class="tag">L3b</span><span class="t">Specialists — Review (3, parallel)</span>
+      <div class="d">medical-law-auditor, seo-qa, readability-trust-check</div></div>
+    <div class="layer"><span class="tag">L3c</span><span class="t">Judge — 팀장 (1)</span>
+      <div class="d">editor-in-chief · judgment-only · Read/Write/TodoWrite/Glob (Agent 툴 없음 → nested spawn 구조적 차단)</div></div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="n">Pipeline</span> 실행 흐름</h2>
+  <div class="pipe">
+
+    <div class="step-label">STEP 1 · <em>Sequential</em></div>
+    <div class="row">
+      <div class="agent blue">
+        <div class="name">naver-scraper <span class="emoji">🔎</span></div>
+        <div class="desc">네이버 블로그 탭 상위 5개 URL 수집</div>
+        <div class="meta"><span class="chip model-haiku">haiku</span><span class="chip">Bash · Read · Write</span><span class="chip io">→ urls.json</span></div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="agent cyan">
+        <div class="name">content-parser <span class="emoji">📄</span></div>
+        <div class="desc">PostView HTML → 한글 마크다운 5건</div>
+        <div class="meta"><span class="chip model-haiku">haiku</span><span class="chip">Bash · Read · Write</span><span class="chip io">→ 1.md ~ 5.md</span></div>
+      </div>
+    </div>
+
+    <div class="arrow">↓</div>
+    <div class="step-label">STEP 2 · <em>Parallel (2 agents)</em></div>
+    <div class="parallel">
+      <span class="ptag">// 병렬 · 단일 메시지 2 Agent 호출</span>
+      <div class="row">
+        <div class="agent green">
+          <div class="name">subtopic-extractor <span class="emoji">🧩</span></div>
+          <div class="desc">5개 글의 소주제 추출 → 공통/유사 클러스터링</div>
+          <div class="meta"><span class="chip model-sonnet">sonnet</span><span class="chip">Read · Write</span><span class="chip io">→ subtopics.json</span></div>
+        </div>
+        <div class="agent yellow">
+          <div class="name">seo-morpheme-analyzer <span class="emoji">🔤</span></div>
+          <div class="desc">한글 형태소 분석 · 10회+ 반복 명사 필터</div>
+          <div class="meta"><span class="chip model-sonnet">sonnet</span><span class="chip">Bash · Read · Write</span><span class="chip io">→ seo-morphemes.json</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow">↓</div>
+    <div class="step-label">STEP 3 · <em>Sequential</em></div>
+    <div class="row">
+      <div class="agent red">
+        <div class="name">blog-writer <span class="emoji">✍️</span></div>
+        <div class="desc">소주제 구조 + SEO 형태소로 한국어 병원 블로그 초안 작성 · 의료법 선제 적용</div>
+        <div class="meta"><span class="chip model-opus">opus</span><span class="chip">Read · Write</span><span class="chip io">→ draft.md (or draft-v2)</span></div>
+      </div>
+    </div>
+
+    <div class="arrow">↓</div>
+    <div class="step-label">STEP 4 · <em>Parallel (3 reviewers)</em></div>
+    <div class="parallel">
+      <span class="ptag">// 3개 병렬 검수 · 단일 메시지 3 Agent 호출</span>
+      <div class="row">
+        <div class="agent red">
+          <div class="name">medical-law-auditor <span class="emoji">⚖️</span></div>
+          <div class="desc">의료법 제56조 6카테고리 검수 · <strong style="color:var(--red)">VETO 권한</strong> (1건이라도 위반 → FAIL)</div>
+          <div class="meta"><span class="chip model-opus">opus</span><span class="chip">Read · Grep</span><span class="chip io">→ medical-law-audit.json</span></div>
+        </div>
+        <div class="agent yellow">
+          <div class="name">seo-qa <span class="emoji">📊</span></div>
+          <div class="desc">제목 길이 · H1/H2 구조 · 키워드 밀도 · 형태소 커버리지 · 소주제 반영률</div>
+          <div class="meta"><span class="chip model-sonnet">sonnet</span><span class="chip">Read</span><span class="chip io">→ seo-qa.json</span></div>
+        </div>
+        <div class="agent cyan">
+          <div class="name">readability-trust-check <span class="emoji">🫀</span></div>
+          <div class="desc">가독성 · 카피임팩트 · 신뢰신호 · 톤일관성 (각 25점, 총 100)</div>
+          <div class="meta"><span class="chip model-sonnet">sonnet</span><span class="chip">Read</span><span class="chip io">→ readability-trust.json</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow">↓</div>
+    <div class="step-label">STEP 5 · <em>Judgment — 팀장 (judgment-only)</em></div>
+    <div class="judge-wrap">
+      <div class="agent orange judge">
+        <div class="badge">JUDGE · 팀장 / 편집장</div>
+        <div class="name">editor-in-chief <span class="emoji">🧑‍⚖️</span></div>
+        <div class="desc">draft + 3 리포트를 읽고 <strong>글 품질 · 카피임팩트 · 독자 신뢰 · 종합 판단</strong> 후 <code>final-report.md</code> XOR <code>revision-brief.md</code> 중 <strong>정확히 하나</strong>만 작성</div>
+        <div class="meta"><span class="chip model-opus">opus</span><span class="chip">Read · Write · TodoWrite · Glob</span><span class="chip" style="color:#ff7b72;border-color:rgba(255,123,114,.3)">🚫 Agent 툴 없음</span></div>
+      </div>
+    </div>
+
+    <div class="arrow">↓</div>
+    <div class="step-label">STEP 6 · <em>Branching (Skill)</em></div>
+    <div class="branch">
+      <div class="branch-box approve">
+        <div class="tag">APPROVE · final-report.md</div>
+        <div style="font-size:13px;color:var(--fg)"><strong>Skill → Step 7</strong></div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px">사용자에게 최종 요약 제시 · 파이프라인 종료</div>
+      </div>
+      <div class="branch-box revise">
+        <div class="tag">REVISE · revision-brief.md</div>
+        <div style="font-size:13px;color:var(--fg)"><strong>Skill → blog-writer (draft-v2.md) → Step 4 재실행</strong></div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px">최대 2 cycles. Round 2도 REVISE면 NO-GO 종료 (Round 3 없음)</div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<section>
+  <h2><span class="n">9 Agents</span> 상세 스펙</h2>
+  <table>
+    <thead><tr><th>#</th><th>Agent</th><th>Role</th><th>Model</th><th>Tools</th><th>Output</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><code>naver-scraper</code></td><td>상위 5 URL 수집</td><td><span class="chip model-haiku">haiku</span></td><td>Bash · Read · Write</td><td><code>urls.json</code></td></tr>
+      <tr><td>2</td><td><code>content-parser</code></td><td>HTML → 마크다운</td><td><span class="chip model-haiku">haiku</span></td><td>Bash · Read · Write</td><td><code>1.md ~ 5.md</code></td></tr>
+      <tr><td>3</td><td><code>subtopic-extractor</code></td><td>소주제 클러스터링</td><td><span class="chip model-sonnet">sonnet</span></td><td>Read · Write</td><td><code>subtopics.json</code></td></tr>
+      <tr><td>4</td><td><code>seo-morpheme-analyzer</code></td><td>10회+ 형태소 추출</td><td><span class="chip model-sonnet">sonnet</span></td><td>Bash · Read · Write</td><td><code>seo-morphemes.json</code></td></tr>
+      <tr><td>5</td><td><code>blog-writer</code></td><td>한국어 초안 작성</td><td><span class="chip model-opus">opus</span></td><td>Read · Write</td><td><code>draft.md</code> / <code>draft-v2.md</code></td></tr>
+      <tr><td>6</td><td><code>medical-law-auditor</code></td><td>의료법 제56조 veto</td><td><span class="chip model-opus">opus</span></td><td>Read · Grep</td><td><code>medical-law-audit.json</code></td></tr>
+      <tr><td>7</td><td><code>seo-qa</code></td><td>SEO 구조 점수</td><td><span class="chip model-sonnet">sonnet</span></td><td>Read</td><td><code>seo-qa.json</code></td></tr>
+      <tr><td>8</td><td><code>readability-trust-check</code></td><td>가독성·신뢰 점수</td><td><span class="chip model-sonnet">sonnet</span></td><td>Read</td><td><code>readability-trust.json</code></td></tr>
+      <tr><td>9</td><td><code><strong style="color:var(--orange)">editor-in-chief</strong></code></td><td>팀장 · 최종 판단</td><td><span class="chip model-opus">opus</span></td><td>Read · Write · TodoWrite · Glob</td><td><code>final-report.md</code> XOR <code>revision-brief.md</code></td></tr>
+    </tbody>
+  </table>
+
+  <div class="legend">
+    <div class="leg"><span class="sw" style="background:var(--blue)"></span>scraping</div>
+    <div class="leg"><span class="sw" style="background:var(--cyan)"></span>parsing / UX</div>
+    <div class="leg"><span class="sw" style="background:var(--green)"></span>semantics</div>
+    <div class="leg"><span class="sw" style="background:var(--yellow)"></span>SEO</div>
+    <div class="leg"><span class="sw" style="background:var(--red)"></span>writing / law</div>
+    <div class="leg"><span class="sw" style="background:var(--orange)"></span>judge (팀장)</div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="n">Decision</span> 판정 매트릭스</h2>
+  <table>
+    <thead><tr><th>조건</th><th>판정</th></tr></thead>
+    <tbody>
+      <tr><td>의료법 <code>violation_count &gt; 0</code></td><td><span class="chip" style="color:var(--red);border-color:rgba(255,123,114,.3)">REVISE (override 불가)</span></td></tr>
+      <tr><td>SEO <code>score &lt; 70</code></td><td><span class="chip" style="color:var(--yellow);border-color:rgba(227,179,65,.3)">REVISE</span></td></tr>
+      <tr><td>R/T <code>overall_score &lt; 75</code> OR 4차원 중 하나 <code>&lt; 65</code></td><td><span class="chip" style="color:var(--yellow);border-color:rgba(227,179,65,.3)">REVISE</span></td></tr>
+      <tr><td>3개 모두 PASS + 팀장 "publishable"</td><td><span class="chip" style="color:var(--green);border-color:rgba(63,185,80,.3)">APPROVE</span></td></tr>
+      <tr><td>3개 모두 PASS + 팀장 "generic/soulless"</td><td><span class="chip" style="color:var(--orange);border-color:rgba(255,157,92,.3)">REVISE (editorial override)</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2><span class="n">Design</span> 핵심 원칙 — 공식 가이드 준수</h2>
+  <div class="note">
+    <strong>Subagents cannot spawn other subagents.</strong> editor-in-chief의 <code>tools</code>에서 <code>Agent(...)</code>을 의도적으로 제거하여 <em>중첩 위임 구조를 구조적으로 차단</em>. 오케스트레이션은 Skill 본문(main 대화)이 담당하고, 팀장은 <strong>읽고 판단만</strong> 한다. Revision loop의 실행 주체도 Skill이다.
+  </div>
+  <h3>책임 경계</h3>
+  <table>
+    <thead><tr><th>주체</th><th>할 수 있는 것</th><th>하지 말아야 할 것</th></tr></thead>
+    <tbody>
+      <tr><td>Skill (main 대화)</td><td>9 subagent chain · 파일 분기 판단 · revision loop 제어 · 사용자에게 최종 리포트 제시</td><td>드래프트 품질 판단 · 초안 직접 편집</td></tr>
+      <tr><td>editor-in-chief</td><td>draft + 3 리포트 읽기 · 종합 판단 · 1개 출력 파일 작성</td><td>다른 subagent 호출 · 초안 편집 · blog-writer 직접 지시</td></tr>
+      <tr><td>blog-writer</td><td>draft.md / draft-v2.md / draft-v3.md 생성 · revision-brief 반영</td><td>리뷰 · 판정 · 스크래핑</td></tr>
+      <tr><td>3 reviewers</td><td>정량 리포트(JSON) 생성</td><td>드래프트 수정 · 최종 판정</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2><span class="n">Runtime</span> 파일 구조</h2>
+  <table>
+    <thead><tr><th>경로</th><th>생성 주체</th><th>용도</th></tr></thead>
+    <tbody>
+      <tr><td><code>.bkit/runtime/hospital-blog/run-&lt;ts&gt;/urls.json</code></td><td>naver-scraper</td><td>상위 5 URL</td></tr>
+      <tr><td><code>1.md ~ 5.md</code></td><td>content-parser</td><td>경쟁 글 본문</td></tr>
+      <tr><td><code>subtopics.json</code></td><td>subtopic-extractor</td><td>소주제 클러스터</td></tr>
+      <tr><td><code>seo-morphemes.json</code></td><td>seo-morpheme-analyzer</td><td>10+ 형태소 목록</td></tr>
+      <tr><td><code>draft.md</code> / <code>draft-v2.md</code> / <code>draft-v3.md</code></td><td>blog-writer</td><td>초안 (revision 시 증가)</td></tr>
+      <tr><td><code>medical-law-audit.json</code></td><td>medical-law-auditor</td><td>의료법 검수 (VETO)</td></tr>
+      <tr><td><code>seo-qa.json</code></td><td>seo-qa</td><td>SEO 구조 점수</td></tr>
+      <tr><td><code>readability-trust.json</code></td><td>readability-trust-check</td><td>가독성·신뢰 점수</td></tr>
+      <tr><td><code>final-report.md</code> <em>or</em> <code>revision-brief.md</code></td><td>editor-in-chief</td><td>팀장 최종 판정 (파일 하나만 존재)</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<div class="footer">
+  Hospital Blog Team Agent Architecture · v2.1 · Claude Code Skills + Sub-agents 공식 가이드 준수<br/>
+  원본 plan: <code>docs/01-plan/hospital-blog-auto.plan.md</code>
+</div>
+
+</div>
+</body>
+</html>
